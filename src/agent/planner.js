@@ -235,13 +235,22 @@ class PlannerSession {
         return { budget: true };
       }
       const batch = calls.slice(0, Math.min(4, this.maxToolCalls - this.toolCalls));
-      this.messages.push({ role: 'assistant', content: result.reply || '', tool_calls: batch });
-      for (const call of batch) {
+      // Record and run one call at a time. If a call pauses for confirmation,
+      // only that call is left awaiting a result, so the transcript never holds
+      // an assistant tool_call that has no matching tool response.
+      for (let index = 0; index < batch.length; index += 1) {
+        const call = batch[index];
+        const callId = call.id || `call-${this.steps}-${index}`;
+        if (!call.id) call.id = callId;
+        this.messages.push({
+          role: 'assistant',
+          content: index === 0 ? (result.reply || '') : '',
+          tool_calls: [call],
+        });
         const outcome = await this.executeCall(call);
         if (outcome.status === 'needs_confirmation') {
           return { awaiting: outcome.pending };
         }
-        const callId = call.id || `call-${this.toolCalls}`;
         this.messages.push({
           role: 'tool',
           tool_call_id: callId,

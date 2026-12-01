@@ -6,7 +6,7 @@ BRO 2.0 upgrades the existing voice assistant into a personal AI computer operat
 
 **Version:** 2.0.0  
 **Branch:** `bro-2.0`  
-**Status:** All 162 tests pass (149 foundation + 13 new agent tests)
+**Status:** All 168 tests pass (149 foundation + 13 agent tests + 6 voice/planner regression tests)
 
 ---
 
@@ -339,10 +339,10 @@ Requests needing several steps or real computer use go through the agent:
 
 ## Test Results
 
-- **Total tests:** 162
-- **Pass:** 162
+- **Total tests:** 168
+- **Pass:** 168
 - **Fail:** 0
 - **Cancelled:** 0
 - **Skipped:** 0
 
-All 149 foundation + planner + new selector/path/observation tests pass. No failures.
+All 149 foundation + planner + agent + voice/planner regression tests pass. No failures.

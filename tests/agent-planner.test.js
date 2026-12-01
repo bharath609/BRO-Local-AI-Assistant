@@ -187,6 +187,46 @@ test('the master lock blocks agent steps that would change the PC', async () => 
   assert.equal(runs, 1);
 });
 
+test('a confirmation in a multi-call turn leaves only that call unanswered', async () => {
+  const registry = new ToolRegistry([
+    tool('read_demo', { handler: () => ({ value: 1 }) }),
+    tool('send_demo', { risk: 'send', handler: () => ({ sent: true }) }),
+  ]);
+  const replies = [
+    { ok: true, reply: '', toolCalls: [call('r', 'read_demo'), call('s', 'send_demo')] },
+    { ok: true, reply: 'Done.', toolCalls: [] },
+  ];
+  const task = new TaskState({ goal: 'read then send' });
+  const session = new PlannerSession({
+    goal: 'read then send',
+    settings: SETTINGS,
+    registry,
+    task,
+    complete: async () => replies.shift(),
+  });
+  const paused = await session.run();
+  assert.equal(paused.status, 'awaiting_confirmation');
+  const asked = session.messages
+    .filter((message) => message.role === 'assistant' && Array.isArray(message.tool_calls))
+    .flatMap((message) => message.tool_calls.map((entry) => entry.id));
+  const answered = session.messages.filter((message) => message.role === 'tool').map((message) => message.tool_call_id);
+  // The already-run read has a response; only the pending send is waiting.
+  assert.deepEqual(asked.filter((id) => !answered.includes(id)), ['s']);
+  const resumed = await session.resume({ approve: true });
+  assert.equal(resumed.status, 'completed');
+  assert.equal(session.messages.filter((message) => message.role === 'tool' && message.tool_call_id === 's').length, 1);
+});
+
+test('the master lock blocks a risky tool before asking for confirmation', async () => {
+  const registry = new ToolRegistry([
+    tool('send_demo', { risk: 'send', handler: () => ({ sent: true }) }),
+  ]);
+  const blocked = await registry.execute('send_demo', {}, { locked: true });
+  assert.equal(blocked.status, 'blocked');
+  const asked = await registry.execute('send_demo', {}, { locked: false });
+  assert.equal(asked.status, 'needs_confirmation');
+});
+
 test('the manager exposes a pending confirmation and cancels cleanly', async () => {
   const registry = new ToolRegistry([
     tool('send_demo', { risk: 'send', handler: () => ({ sent: true }) }),

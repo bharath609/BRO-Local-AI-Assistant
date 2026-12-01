@@ -170,11 +170,8 @@ class ToolRegistry {
     const tool = this.get(name);
     if (!tool) throw new ToolValidationError(`unknown tool: ${name}`);
     const args = validateArguments(tool, rawArguments);
-    const reason = confirmationReason(tool, args, ctx);
-    if (reason) {
-      const pending = { name: tool.name, args, reason, key: confirmationKey(tool.name, args) };
-      return { status: 'needs_confirmation', tool: tool.name, args, pending, message: reason };
-    }
+    // The master lock wins over everything: never ask the user to confirm a
+    // step that cannot run while the lock is on.
     if (ctx.locked && tool.risk !== 'read') {
       return {
         status: 'blocked',
@@ -182,6 +179,11 @@ class ToolRegistry {
         args,
         message: 'Master lock is on, so I kept that step waiting. Say “unlock controls” when you want BRO to act again.',
       };
+    }
+    const reason = confirmationReason(tool, args, ctx);
+    if (reason) {
+      const pending = { name: tool.name, args, reason, key: confirmationKey(tool.name, args) };
+      return { status: 'needs_confirmation', tool: tool.name, args, pending, message: reason };
     }
 
     const task = ctx.task || null;

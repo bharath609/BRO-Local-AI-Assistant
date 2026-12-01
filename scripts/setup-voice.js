@@ -15,8 +15,19 @@ const ROOT = path.resolve(__dirname, '..');
 const HOME = process.env.BRO_WHISPER_HOME || path.join(ROOT, 'vendor', 'whisper');
 const RELEASE_DIR = path.join(HOME, 'Release');
 const SERVER_BIN = path.join(RELEASE_DIR, 'whisper-server.exe');
-const MODEL = process.env.BRO_WHISPER_MODEL || path.join(HOME, 'models', 'ggml-base.en.bin');
-const TINY_MODEL = process.env.BRO_WHISPER_TINY_MODEL || path.join(HOME, 'models', 'ggml-tiny.en.bin');
+// BRO_WHISPER_MODEL may be a full path, a model file name or a short model
+// name (base.en / small.en). Keep all three working so setup and runtime agree.
+function resolveModel(value, fallbackName) {
+  const raw = String(value || '').trim().replace(/^["']|["']$/g, '');
+  if (!raw) return path.join(HOME, 'models', fallbackName);
+  const looksLikePath = path.isAbsolute(raw) || raw.includes('/') || raw.includes('\\');
+  if (looksLikePath) return /\.bin$/i.test(raw) ? raw : path.join(raw, fallbackName);
+  const file = /\.bin$/i.test(raw) ? raw : `${raw}.bin`;
+  const prefixed = /^ggml-/i.test(file) ? file : `ggml-${file}`;
+  return path.join(HOME, 'models', prefixed);
+}
+const MODEL = resolveModel(process.env.BRO_WHISPER_MODEL, 'ggml-base.en.bin');
+const TINY_MODEL = resolveModel(process.env.BRO_WHISPER_TINY_MODEL, 'ggml-tiny.en.bin');
 const ENGINE_URL = process.env.BRO_WHISPER_ENGINE_URL
   || 'https://github.com/ggml-org/whisper.cpp/releases/download/b5454/whisper-bin-x64.zip';
 const MODEL_URL = process.env.BRO_WHISPER_MODEL_URL

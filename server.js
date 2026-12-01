@@ -723,10 +723,10 @@ if (require.main === module) {
     // Warm the Start Menu index in the background so the first "open Chrome" of a
     // session does not have to walk the shortcuts folder.
     setTimeout(() => { try { tools.warmInstalledApps(); } catch { /* ignore */ } }, 1_500);
-    // Start the Whisper servers right away as well. A cold engine made the first
+    // Start the wake model right away as well. A cold engine made the first
     // "BRO" wait through a model load, so the microphone looked deaf until the
     // second or third try.
-    setTimeout(() => { voice.warm().catch(() => {}); }, 2_500);
+    setTimeout(() => { voice.warm().catch(() => {}); }, 500);
     // Bring Ollama up in the background (no model load) so the first question of
     // a session does not also wait for a process launch. If it is already
     // running this is a no-op.

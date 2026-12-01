@@ -703,9 +703,10 @@ Additional Safeguards:
 
 | Variable | Description |
 |---|---|
-| `BRO_VOICE_MODEL` | Whisper model (`tiny.en`, `base.en`, `small.en`) |
-| `BRO_WHISPER_PROMPT` | Command vocabulary bias |
-| `BRO_WHISPER_KEEP_ALIVE` | Model keep-alive minutes |
+| `BRO_WHISPER_MODEL` | Command model: short name (`tiny.en`, `base.en`, `small.en`), file name (`ggml-base.en.bin`) or a full path. Defaults to the best installed model. |
+| `BRO_WHISPER_WAKE_MODEL` | Wake model (defaults to `tiny.en` when installed). |
+| `BRO_WHISPER_PROMPT` | Overrides the built-in command vocabulary. Leave unset to use the curated default. |
+| `BRO_OLLAMA_KEEP_ALIVE` | How long Ollama keeps the chat model resident (default `10m`). |
 | `BRO_VSCODE_PATH` | Path to Code.exe (auto-detected) |
 | `BRO_PYTHON_PATH` | Path to python interpreter |
 | `BRO_TESSERACT_PATH` | Path to tesseract.exe (optional) |
@@ -723,7 +724,7 @@ setx BRO_BASE_URL http://127.0.0.1:11434/v1
 setx BRO_MODEL qwen2.5:3b
 setx BRO_GUARDRAILS_LOCKED false
 setx BRO_WHISPER_MODEL base.en
-setx BRO_WHISPER_PROMPT "BRO command vocabulary"
+:: Leave BRO_WHISPER_PROMPT unset so the built-in command vocabulary is used.
 
 :: Then start
 npm.cmd run desktop
@@ -761,11 +762,11 @@ node server.js
 
 ## 4. Troubleshooting Common Flows
 
-### Flow: Voice activation takes 4 attempts on startup
+### Flow: Voice activation takes several attempts on startup
 
-**Cause:** Whisper model cold start + wake word model calibration
+**Cause:** On a cold start both Whisper models used to load at once, so the watcher went deaf while the larger command model was loading.
 
-**Fix:** Set `BRO_WHISPER_MODEL=base.en` (environment variable, one-time)
+**Fix:** BRO now loads the tiny wake model first and starts the command model in the background (`voice.warm()`), and the server warms them 0.5 s after launch. `BRO_WHISPER_MODEL=base.en` is optional because the default already picks the best installed model; short names, file names and full paths are all accepted. If voice still reports the model missing, run `npm run setup:voice`. The `Ctrl + Alt + B` hotkey is always instant.
 
 ### Flow: Browser won't start
 
@@ -879,7 +880,7 @@ npm start              # for web UI only
 node server.js         # bare server
 
 # 4. Test
-npm test               # run 162 tests
+npm test               # run 168 tests
 
 # 5. Build installer
 npm run dist           # creates BRO-Assistant-Setup-2.0.0.exe

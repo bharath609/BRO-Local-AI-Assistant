@@ -23,14 +23,36 @@ const SERVER_BIN = path.join(BIN_DIR, 'whisper-server.exe');
 const CLI_BIN = path.join(BIN_DIR, 'whisper-cli.exe');
 // Prefer a larger English model when one has been downloaded, then base.en,
 // then tiny.en. BRO_WHISPER_MODEL still overrides everything.
+//
+// The override accepts a full path, a model file name (ggml-base.en.bin) or a
+// short name (base.en / small.en), because that is what the docs and the
+// setup script advertise. Treating “base.en” as a literal path used to make the
+// engine report the model as missing.
 const MODEL_DIR = path.join(WHISPER_HOME, 'models');
 const MODEL_CANDIDATES = ['ggml-small.en.bin', 'ggml-base.en.bin', 'ggml-tiny.en.bin']
   .map((name) => path.join(MODEL_DIR, name));
-const MODEL_PATH = process.env.BRO_WHISPER_MODEL
+
+function resolveModelPath(value, fallbackName = 'ggml-base.en.bin') {
+  const raw = String(value || '').trim().replace(/^["']|["']$/g, '');
+  if (!raw) return '';
+  const looksLikePath = path.isAbsolute(raw) || raw.includes('/') || raw.includes('\\');
+  if (looksLikePath) {
+    if (/\.bin$/i.test(raw)) return raw;
+    // A directory was given; use the default model file inside it.
+    return path.join(raw, fallbackName);
+  }
+  const file = /\.bin$/i.test(raw) ? raw : `${raw}.bin`;
+  const prefixed = /^ggml-/i.test(file) ? file : `ggml-${file}`;
+  return path.join(MODEL_DIR, prefixed);
+}
+
+const ENV_MODEL_PATH = resolveModelPath(process.env.BRO_WHISPER_MODEL);
+const MODEL_PATH = ENV_MODEL_PATH
   || MODEL_CANDIDATES.find((candidate) => { try { return fs.existsSync(candidate); } catch { return false; } })
   || MODEL_CANDIDATES[1];
 const TINY_MODEL_PATH = path.join(WHISPER_HOME, 'models', 'ggml-tiny.en.bin');
-const WAKE_MODEL_PATH = process.env.BRO_WHISPER_WAKE_MODEL
+const ENV_WAKE_MODEL_PATH = resolveModelPath(process.env.BRO_WHISPER_WAKE_MODEL);
+const WAKE_MODEL_PATH = ENV_WAKE_MODEL_PATH
   || (fs.existsSync(TINY_MODEL_PATH) ? TINY_MODEL_PATH : MODEL_PATH);
 const TRANSCRIBE_TIMEOUT_MS = Number(process.env.BRO_WHISPER_TIMEOUT_MS) || 45_000;
 const SERVER_START_TIMEOUT_MS = 30_000;
@@ -616,9 +638,14 @@ async function warm() {
   if (shuttingDown || !platformSupported()) return { ready: false, models: [] };
   if (!binaryPresent(SERVER_BIN)) return { ready: false, models: [] };
   const models = [...new Set([WAKE_MODEL_PATH, MODEL_PATH])].filter((model) => binaryPresent(model));
-  const results = await Promise.all(models.map((model) => ensureServer(model).catch(() => null)));
-  const ready = results.some((result) => Boolean(result && result.port));
-  return { ready, models: models.map((model) => path.basename(model)) };
+  if (!models.length) return { ready: false, models: [] };
+  // Load the wake model first. It is tiny and it is the only model needed to
+  // hear “BRO”; starting the larger command model at the same time made both
+  // loads fight over disk and CPU, so the first wake word often timed out.
+  const [first, ...rest] = models;
+  const ready = await ensureServer(first).catch(() => null);
+  for (const model of rest) ensureServer(model).catch(() => {});
+  return { ready: Boolean(ready && ready.port), models: models.map((model) => path.basename(model)) };
 }
 
 function shutdown() {
@@ -641,6 +668,7 @@ module.exports = {
   cleanTranscript,
   cleanCommandTranscript,
   shutdown,
+  resolveModelPath,
   MODEL_PATH,
   WAKE_MODEL_PATH,
   BIN_DIR,
