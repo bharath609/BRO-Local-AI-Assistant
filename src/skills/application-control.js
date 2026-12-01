@@ -1101,12 +1101,18 @@ const RULES = [
   {
     id: 'scroll-top',
     re: /^(?:scroll|go|jump|take\s+me)\s+to\s+(?:the\s+)?(?:top|start)(?:\s+of\s+(?:the\s+)?(?:page|document|list|feed|window))?$/,
-    run: (_m, ctx) => keyAction('^{HOME}', 'Scrolling to the top.', ctx.lastTarget),
+    // With a known target Ctrl+Home is exact; without one, scroll whichever
+    // window is in front just like “scroll down” does.
+    run: (_m, ctx) => (ctx.lastTarget
+      ? keyAction('^{HOME}', 'Scrolling to the top.', ctx.lastTarget)
+      : scrollAction('up', 30, 'Scrolling to the top.', ctx.lastTarget)),
   },
   {
     id: 'scroll-bottom',
     re: /^(?:scroll|go|jump|take\s+me)\s+to\s+(?:the\s+)?(?:bottom|end)(?:\s+of\s+(?:the\s+)?(?:page|document|list|feed|window))?$/,
-    run: (_m, ctx) => keyAction('^{END}', 'Scrolling to the bottom.', ctx.lastTarget),
+    run: (_m, ctx) => (ctx.lastTarget
+      ? keyAction('^{END}', 'Scrolling to the bottom.', ctx.lastTarget)
+      : scrollAction('down', 30, 'Scrolling to the bottom.', ctx.lastTarget)),
   },
   {
     id: 'scroll-page',

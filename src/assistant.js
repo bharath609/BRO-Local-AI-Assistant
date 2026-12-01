@@ -765,10 +765,15 @@ async function handleChat({ message, history = [], projects = [], settings, user
         userName,
         history: conversation,
         message: text,
-        instruction: 'The user just greeted you. Greet them back warmly in one or two short sentences, say you are their BRO desktop assistant, and invite them to say what they need. Do not list capabilities or commands.',
+        instruction: `The user just greeted you. Greet them back warmly in one or two short sentences, address them by name (${userName}), say you are their BRO desktop assistant, and invite them to say what they need. Do not list capabilities or commands.`,
         timeoutMs: 8_000,
       });
-      result.reply = greeting.ok && greeting.reply ? greeting.reply : brain.greetingText(userName);
+      const modelled = greeting.ok && greeting.reply ? String(greeting.reply).trim() : '';
+      // A welcome must always feel personal. If the local model forgets the
+      // name, use the built-in sentence instead of a generic "Hey there".
+      result.reply = modelled && modelled.toLowerCase().includes(userName.toLowerCase())
+        ? modelled
+        : brain.greetingText(userName);
     } else {
       result.reply = brain.greetingText(userName);
     }

@@ -168,6 +168,15 @@ test('scroll commands reach the open page with sensible amounts', async () => {
   const top = await handleChat({ ...emptyContext, message: 'scroll to the top', context: gmail });
   assert.equal(top.actions[0].type, 'send_keys');
   assert.equal(top.actions[0].args.keys, '^{HOME}');
+
+  // With no previously opened target, “to the top” still scrolls the front window.
+  const topNoTarget = await handleChat({ ...emptyContext, message: 'scroll to the top', context: {} });
+  assert.equal(topNoTarget.actions[0].type, 'scroll');
+  assert.equal(topNoTarget.actions[0].args.direction, 'up');
+
+  const bottomNoTarget = await handleChat({ ...emptyContext, message: 'scroll to the bottom', context: {} });
+  assert.equal(bottomNoTarget.actions[0].type, 'scroll');
+  assert.equal(bottomNoTarget.actions[0].args.direction, 'down');
 });
 
 test('local PC controls open Start, Task View, Run, and system tools', async () => {
