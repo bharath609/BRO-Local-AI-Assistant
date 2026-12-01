@@ -768,6 +768,12 @@ node server.js
 
 **Fix:** BRO now loads the tiny wake model first and starts the command model in the background (`voice.warm()`), and the server warms them 0.5 s after launch. `BRO_WHISPER_MODEL=base.en` is optional because the default already picks the best installed model; short names, file names and full paths are all accepted. If voice still reports the model missing, run `npm run setup:voice`. The `Ctrl + Alt + B` hotkey is always instant.
 
+### Flow: A general question is slow or says the provider took too long
+
+**Cause:** On a laptop CPU, sending the 20 tool schemas makes the small local model prefill about 1,600 extra tokens (30–50 s) before it can answer a simple question.
+
+**Fix:** Conversational questions now skip the tool schemas and answer directly (typically 2–10 s). Action requests and screen questions still advertise the tools, and the local budget is 60 s. Deterministic commands never touch the model and stay instant.
+
 ### Flow: Browser won't start
 
 **Cause:** Chrome/Edge not installed, port already in use by another browser
@@ -880,7 +886,7 @@ npm start              # for web UI only
 node server.js         # bare server
 
 # 4. Test
-npm test               # run 168 tests
+npm test               # run 169 tests
 
 # 5. Build installer
 npm run dist           # creates BRO-Assistant-Setup-2.0.0.exe

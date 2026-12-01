@@ -295,6 +295,17 @@ function looksLikePcAction(value) {
   return PC_ACTION_START.test(text);
 }
 
+// A question usually needs an answer, not a tool. Skipping the tool schemas
+// saves a small local model a slow ~1,600-token prefill. Questions about the
+// screen still get the tools because the answer depends on the live desktop.
+const OBSERVATION_CUE = /\b(?:screen|screenshot|desktop|window|monitor|display)\b/i;
+function needsComputerTools(value) {
+  const text = String(value || '').trim();
+  if (!text) return false;
+  if (!QUESTION_START.test(text)) return true;
+  return OBSERVATION_CUE.test(text);
+}
+
 function deniesUnperformedAction(reply) {
   return ACTION_CLAIM.test(String(reply || '').trim());
 }
@@ -1346,6 +1357,7 @@ async function handleChat({ message, history = [], projects = [], settings, user
     toAction: (name, args) => toolActionFor(name, args, { projects, lastTarget }),
     runAction,
     onStatus,
+    enableTools: needsComputerTools(commandText),
   });
   if (answer.ok) {
     const ranTool = Array.isArray(answer.steps) && answer.steps.some((step) => step.status === 'ok' && step.action);

@@ -96,6 +96,33 @@ test('an unknown or malformed tool is rejected and never reaches the executor', 
   }
 });
 
+test('a conversational question is answered without tool schemas', async () => {
+  const requests = [];
+  global.fetch = async (url, options) => {
+    requests.push(JSON.parse(options.body));
+    return completion('A file is a collection of data.');
+  };
+
+  try {
+    const result = await brain.respond({
+      settings,
+      message: 'what is a file?',
+      enableTools: false,
+      toAction: () => { throw new Error('no tool should be mapped'); },
+      runAction: async () => { throw new Error('no tool should run'); },
+    });
+
+    assert.equal(result.ok, true);
+    assert.match(result.reply, /collection of data/);
+    assert.deepEqual(result.steps, []);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].tools, undefined);
+    assert.match(String(requests[0].messages[0].content), /No computer tools are available/);
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
 test('tool arguments are validated before they become actions', () => {
   assert.equal(validateToolArguments('open_app', '{"name":""}').ok, false);
   assert.equal(validateToolArguments('open_app', '{"name":"Chrome","extra":1}').ok, false);

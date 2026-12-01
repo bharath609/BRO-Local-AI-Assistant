@@ -11,7 +11,7 @@
 //   Responses protocol, or older models) get the JSON tool protocol, which is
 //   parsed strictly.
 
-const { chatComplete, isLocalBaseUrl } = require('./provider');
+const { chatComplete } = require('./provider');
 const { normalizeHistory } = require('./history');
 const { openAiTools, validateToolArguments, toolByName } = require('./tool-schema');
 
@@ -94,7 +94,10 @@ function parseToolJson(content) {
 
 function providerTimeout(settings, requested) {
   if (Number.isFinite(requested) && requested > 0) return requested;
-  return isLocalBaseUrl(settings && settings.baseUrl) ? 30_000 : 60_000;
+  // A small local model can spend 30-45 s prefilling the tool schemas on a
+  // laptop CPU before it writes one word, so give it a wider margin than a
+  // hosted provider. Conversational questions skip the schemas entirely.
+  return 60_000;
 }
 
 async function runTool(call, { toAction, runAction, onStatus, seen }) {
@@ -162,13 +165,19 @@ async function respond({
   maxSteps = DEFAULT_MAX_STEPS,
   maxToolCalls = DEFAULT_MAX_TOOL_CALLS,
   timeoutMs,
+  // Conversational questions do not need the tool schemas. Sending them makes
+  // a small local model prefill ~1,600 extra tokens before it can answer,
+  // which is the difference between a quick reply and a timeout.
+  enableTools = true,
 } = {}) {
   if (!settings || !settings.baseUrl) return { ok: false, reason: 'unconfigured' };
   if (typeof message !== 'string' || !message.trim()) return { ok: false, reason: 'empty message' };
 
   const basePrompt = systemPrompt({ userName, projects, guardrailMode });
-  let systemContent = basePrompt;
-  let nativeTools = true;
+  let systemContent = enableTools
+    ? basePrompt
+    : `${basePrompt}\n\nNo computer tools are available for this reply. Answer conversationally and never claim to have opened, closed, typed, clicked or changed anything.`;
+  let nativeTools = enableTools;
   const messages = [
     { role: 'system', content: systemContent },
     ...normalizeHistory(history),
@@ -189,7 +198,7 @@ async function respond({
     });
 
     if (!result.ok) {
-      if (result.toolsUnsupported && nativeTools) {
+      if (enableTools && result.toolsUnsupported && nativeTools) {
         nativeTools = false;
         systemContent = basePrompt + JSON_TOOL_PROTOCOL;
         messages[0] = { role: 'system', content: systemContent };
@@ -216,7 +225,7 @@ async function respond({
       continue;
     }
 
-    if (!nativeTools) {
+    if (enableTools && !nativeTools) {
       const jsonCall = parseToolJson(result.reply);
       if (jsonCall) {
         const outcome = await runTool({ id: `json-${toolCalls + 1}`, function: { name: jsonCall.name, arguments: jsonCall.args } }, { toAction, runAction, onStatus, seen });

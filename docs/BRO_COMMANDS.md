@@ -312,7 +312,7 @@ create file called notes.txt
 | Current version | **2.0.0** |
 | Installer | `BRO-Assistant-Setup-2.0.0.exe` |
 | Git tag | `v2.0.0` |
-| Tests | 168/168 passing |
+| Tests | 169/169 passing |
 | Voice engine | Whisper.cpp (bundled, offline) |
 | AI provider | Qwen (configure via `BRO_BASE_URL`, `BRO_MODEL`) |
 | Guardrails modes | `strict` / `guarded` / `trusted` (voice-changeable) |
